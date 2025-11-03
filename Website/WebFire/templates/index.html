@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🔥 Fire Detection</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&display=swap');
+
+    :root {
+      --bg: #0d1117;
+      --card-bg: #161b22;
+      --accent: #ffffff;
+      --success: #fbb403;
+      --text: #ffffff;
+      --warn-bg: #cf2626;
+      --shadow: rgba(141, 128, 128, 0.3);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'Kanit', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background 0.5s;
+    }
+    h1 {
+      font-size: 2.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--accent);
+      margin-bottom: 1rem;
+    }
+    #status {
+      font-size: 1.1rem;
+      color: var(--success);
+      margin-bottom: 1.2rem;
+      background: var(--card-bg);
+      padding: 0.5rem 1rem;
+      border-radius: 1rem;
+    }
+    .alert-bar {
+      display: none;
+      background: var(--warn-bg);
+      color: white;
+      padding: 0.8rem 1.2rem;
+      font-weight: bold;
+      border-radius: 10px;
+      margin-bottom: 1rem;
+      animation: pulse 1.5s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { box-shadow: 0 0 10px var(--warn-bg); }
+      50% { box-shadow: 0 0 20px var(--warn-bg); }
+    }
+    .cards-row {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 1400px;
+      width: 100%;
+      margin-bottom: 2rem;
+    }
+    .card {
+      background: var(--card-bg);
+      border-radius: 1rem;
+      box-shadow: 0 0 20px var(--shadow);
+      overflow: hidden;
+      flex: 1;
+      max-width: 45%;
+      min-width: 300px;
+    }
+    .webcam-container {
+      position: relative;
+      width: 100%;
+      height: 0;
+      padding-top: 75%;
+      background: #7d7c7c;
+    }
+    .webcam-container img {
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    .fire-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(255, 76, 76, 0.3);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 2;
+      border-radius: 1rem 1rem 0 0;
+    }
+    .fire-alert-active {
+      animation: fire-alert 1.2s infinite;
+    }
+    @keyframes fire-alert {
+      0%, 100% { opacity: 0; }
+      50% { opacity: 0.7; }
+    }
+    .info {
+      display: flex;
+      justify-content: space-around;
+      padding: 1rem;
+      gap: 1rem;
+      font-size: 1rem;
+      background: #1d232a;
+    }
+    .info div {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .info svg {
+      fill: var(--accent);
+      width: 1.2rem;
+      height: 1.2rem;
+    }
+
+    /* ปรับดีไซน์ปุ่มให้เป็น reusable style */
+    .button-row button,
+    #testForm button,
+    a.history-link {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--success) 100%);
+      color: var(--bg);
+      padding: 0.8rem 2rem;
+      border: none;
+      border-radius: 1.5rem;
+      font-weight: 600;
+      font-size: 1rem;
+      box-shadow: 0 4px 12px var(--shadow);
+      cursor: pointer;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+      text-decoration: none;
+      display: inline-block;
+    }
+    /* Hover state ยกตัวขึ้น พร้อมเงาเข้มขึ้น */
+    .button-row button:hover,
+    #testForm button:hover,
+    a.history-link:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px var(--shadow);
+    }
+    /* Active state เวลากด */
+    .button-row button:active,
+    #testForm button:active,
+    a.history-link:active {
+      transform: translateY(0);
+      box-shadow: 0 4px 12px var(--shadow);
+    }
+
+    #popup {
+      display: none;
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background: rgba(255, 0, 0, 0.85);
+      color: white;
+      font-size: 4rem;
+      font-weight: bold;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      z-index: 9999;
+      backdrop-filter: blur(5px);
+      animation: flash 1s infinite, shake 0.5s infinite;
+    }
+    @keyframes flash {
+      0%, 100% { background: rgba(255, 0, 0, 0.85); }
+      50% { background: rgba(255, 100, 100, 0.7); }
+    }
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0); }
+      25%      { transform: translate(-10px, 0); }
+      50%      { transform: translate(10px, 0); }
+      75%      { transform: translate(-10px, 0); }
+    }
+    #toast {
+      visibility: hidden;
+      min-width: 300px;
+      background-color: #cf2626;
+      color: white;
+      text-align: center;
+      border-radius: 1rem;
+      padding: 1rem;
+      position: fixed;
+      z-index: 9999;
+      right: 20px;
+      bottom: 30px;
+      font-size: 1.2rem;
+      opacity: 0;
+      transition: opacity 0.5s, bottom 0.5s;
+    }
+    #toast.show {
+      visibility: visible;
+      opacity: 1;
+      bottom: 50px;
+    }
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      width: 100%;
+      max-width: 1400px;
+      margin: 0.5rem 0 1.5rem;
+      color: var(--accent);
+    }
+    .label-row > div {
+      background: var(--card-bg);
+      padding: 0.4rem 0.8rem;
+      border-radius: 0.5rem;
+      font-size: 1rem;
+    }
+    #testForm {
+      background: var(--card-bg);
+      padding: 1rem;
+      border-radius: 1rem;
+      box-shadow: 0 0 20px var(--shadow);
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      width: 100%; max-width: 600px;
+    }
+    #testForm input[type=file] {
+      font-family: 'Kanit', sans-serif;
+      font-size: 1rem;
+    }
+  </style>
+</head>
+<body>
+  <div style="position:absolute;top:2rem;right:2rem;z-index:999;">
+    <a href="/history" class="history-link">📜 ดูประวัติย้อนหลัง</a>
+  </div>
+
+  <h1>🔥 Fire Detection</h1>
+  <p id="status">⏳ กำลังเชื่อมต่อ…</p>
+
+  <div class="button-row">
+    <button id="muteButton">🔈 Unmute</button>
+    <button id="simulateButton">🚨 Simulate Fire</button>
+  </div>
+
+  <form id="testForm" enctype="multipart/form-data">
+    <div style="display:flex; gap:1rem;">
+      <div style="display:flex; flex-direction:column;">
+        <label for="robotImage" style="color:var(--accent);">📡 หุ่นยนต์</label>
+        <input type="file" name="robotImage" id="robotImage" accept="image/*" required />
+      </div>
+      <div style="display:flex; flex-direction:column;">
+        <label for="webcamImage" style="color:var(--accent);">🎥 CCTV</label>
+        <input type="file" name="webcamImage" id="webcamImage" accept="image/*" required />
+      </div>
+    </div>
+    <button type="submit">Upload &amp; Test</button>
+  </form>
+  <div id="testResult" style="margin-bottom:1rem;color:var(--accent);"></div>
+
+  <div id="alertBar" class="alert-bar">
+    🚨 ตรวจพบเพลิงไหม้ในพื้นที่! กรุณาตรวจสอบทันที
+  </div>
+
+  <div class="label-row">
+    <div>หุ่นยนต์</div><div>กล้อง CCTV</div>
+  </div>
+
+  <div class="cards-row">
+    <div class="card">
+      <div class="webcam-container">
+        <img id="mqtt-image-1" src="" />
+        <div id="overlay-1" class="fire-overlay"></div>
+      </div>
+      <div class="info">
+        <div><svg viewBox="0 0 24 24"><path d="M12 2L15 8l6 .5-5 4 2 6-5-3-5 3 2-6-5-4 6-.5z"/></svg><span id="fire-status-1">กำลังโหลด...</span></div>
+        <div><svg viewBox="0 0 24 24"><path d="M12 8V4m0 16v-4m8-4h-4m-8 0H4"/></svg><span id="time-status-1">--:--:--</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="webcam-container">
+        <img id="mqtt-image-2" src="" />
+        <div id="overlay-2" class="fire-overlay"></div>
+      </div>
+      <div class="info">
+        <div><svg viewBox="0 0 24 24"><path d="M12 2L15 8l6 .5-5 4 2 6-5-3-5 3 2-6-5-4 6-.5z"/></svg><span id="fire-status-2">กำลังโหลด...</span></div>
+        <div><svg viewBox="0 0 24 24"><path d="M12 8V4m0 16v-4m8-4h-4m-8 0H4"/></svg><span id="time-status-2">--:--:--</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="popup">🔥 ไฟไหม้!!!! 🔥</div>
+  <div id="toast">🔥 ตรวจพบเพลิงไหม้ในพื้นที่!</div>
+  <audio id="alarm" src="static/fire_alarm.mp3" loop preload="auto"></audio>
+
+  <script>
+    const statusEl    = document.getElementById('status');
+    const fireEls     = [document.getElementById('fire-status-1'), document.getElementById('fire-status-2')];
+    const timeEls     = [document.getElementById('time-status-1'), document.getElementById('time-status-2')];
+    const imgEls      = [document.getElementById('mqtt-image-1'), document.getElementById('mqtt-image-2')];
+    const overlayEls  = [document.getElementById('overlay-1'), document.getElementById('overlay-2')];
+    const alarm       = document.getElementById('alarm');
+    const alertBar    = document.getElementById('alertBar');
+    const popup       = document.getElementById('popup');
+    const toast       = document.getElementById('toast');
+    const muteBtn     = document.getElementById('muteButton');
+    const simBtn      = document.getElementById('simulateButton');
+    const testForm    = document.getElementById('testForm');
+    const testResult  = document.getElementById('testResult');
+
+    let audioEnabled = false;
+    let isMuted      = false;
+    let lastFire     = false;
+    let popupTimeout;
+
+    document.addEventListener('click', function unlock() {
+      alarm.play().then(() => { alarm.pause(); audioEnabled = true; }).catch(()=>{});
+      document.removeEventListener('click', unlock);
+    });
+
+    muteBtn.addEventListener('click', () => {
+      isMuted = !isMuted;
+      muteBtn.textContent = isMuted ? '🔇 Mute' : '🔈 Unmute';
+      if (isMuted) alarm.pause();
+      else if (audioEnabled && lastFire) alarm.play().catch(()=>{});
+    });
+
+    simBtn.addEventListener('click', () => {
+      const fake = JSON.stringify({
+        robot:  { fire: true, smoke: false, timestamp: Math.floor(Date.now()/1000), image_base64: '' },
+        webcam: { fire: false, smoke: false, timestamp: Math.floor(Date.now()/1000), image_base64: '' }
+      });
+      handleMessage(fake);
+    });
+
+    testForm.addEventListener('submit', async e => {
+      e.preventDefault();
+      testResult.textContent = 'กำลังอัปโหลด...';
+      const formData = new FormData();
+      formData.append('robotImage', document.getElementById('robotImage').files[0]);
+      formData.append('webcamImage',document.getElementById('webcamImage').files[0]);
+      try {
+        const res = await fetch('/test',{ method:'POST', body: formData });
+        const txt = await res.text();
+        testResult.textContent = res.ok ? txt : `Error: ${txt}`;
+      } catch(err) {
+        testResult.textContent = 'Error: ไม่สามารถเชื่อมต่อได้';
+      }
+    });
+
+    const es = new EventSource('/stream');
+    es.onopen  = () => statusEl.textContent = '✅ เชื่อมต่อสำเร็จ';
+    es.onerror = () => statusEl.textContent = '❌ เกิดข้อผิดพลาด';
+    es.onmessage = e => handleMessage(e.data);
+
+    function handleMessage(raw) {
+      let data;
+      try { data = JSON.parse(raw); } catch { return; }
+      const sources = [ data.robot||{}, data.webcam||{} ];
+      sources.forEach((d,i) => {
+        fireEls[i].textContent = d.fire ? '🚨 ตรวจพบเพลิงไหม้!' : '✅ ระบบปกติ ไม่มีไฟไหม้';
+        if(d.timestamp){
+          const dt = new Date(d.timestamp*1000);
+          const dd = String(dt.getDate()).padStart(2,'0');
+          const mm = String(dt.getMonth()+1).padStart(2,'0');
+          const yyyy= dt.getFullYear();
+          let hh=dt.getHours(), ampm=hh>=12?'PM':'AM'; hh=hh%12||12;
+          const mi=String(dt.getMinutes()).padStart(2,'0');
+          timeEls[i].textContent = `${dd}/${mm}/${yyyy} ${hh}:${mi} ${ampm}`;
+        } else timeEls[i].textContent='--/--/---- --:-- --';
+        if(d.image_base64&&d.image_base64.length>100){
+          imgEls[i].src='data:image/jpeg;base64,'+d.image_base64;
+          imgEls[i].style.display='block';
+        } else imgEls[i].style.display='none';
+        if(d.fire) overlayEls[i].classList.add('fire-alert-active');
+        else      overlayEls[i].classList.remove('fire-alert-active');
+      });
+      const anyFire = sources.some(d=>d.fire);
+      if(anyFire){
+        alertBar.style.display='block'; popup.style.display='flex';
+        showToast('🔥 ตรวจพบเพลิงไหม้ในพื้นที่!');
+        if(audioEnabled&&!isMuted) alarm.play().catch(()=>{});
+        clearTimeout(popupTimeout);
+        popupTimeout = setTimeout(()=> popup.style.display='none',10000);
+      } else {
+        alertBar.style.display='none'; popup.style.display='none';
+        alarm.pause(); alarm.currentTime=0;
+      }
+      lastFire = anyFire;
+    }
+
+    function showToast(msg){
+      toast.textContent=msg; toast.className='show';
+      setTimeout(()=> toast.className=toast.className.replace('show',''),5000);
+    }
+  </script>
+</body>
+</html>
